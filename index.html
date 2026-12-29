@@ -99,8 +99,20 @@ body{-webkit-font-smoothing:antialiased;overflow:hidden}
 .row .tl i{color:var(--mk);font-style:normal;font-weight:700}
 .row .rr{align-self:center;color:#445674;font-size:18px;flex:none}
 .badge{font-size:9.5px;font-weight:800;padding:1px 5px;border-radius:4px;
- background:#2d2350;color:var(--dh);border:1px solid #42337a}
+ background:#2d2350;color:var(--dh);border:1px solid #42337a;white-space:nowrap;display:inline-block}
 .badge.cap{background:#1d3326;color:#7bd68e;border-color:#2f5c3d}
+/* Ma huan luyen kieu eCrew: L = Line Training, O = Observer */
+.tb{display:inline-block;min-width:17px;height:17px;line-height:17px;padding:0 4px;box-sizing:border-box;
+ border-radius:4px;background:#2196f3;color:#fff;font-size:11px;font-weight:800;text-align:center;
+ vertical-align:1px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tb.O{background:#00a99d}
+.lg .tb{flex:none;align-self:center}
+.trn{display:flex;gap:7px;align-items:baseline;flex-wrap:wrap;margin:5px 0 6px;padding:7px 9px;
+ background:rgba(33,150,243,.13);border:1px solid rgba(33,150,243,.35);border-radius:10px;font-size:13px}
+.trn.O{background:rgba(0,169,157,.13);border-color:rgba(0,169,157,.4)}
+.trn .k{color:var(--mut);font-weight:700}
+.trn .w{flex-basis:100%;font-weight:800;line-height:1.35}
+.trn .w i{font-style:normal;color:var(--mut);font-weight:700}
 
 
 /* ====== GIAO DIEN HONG (bam chu EcrewUltra de doi qua lai) ====== */
@@ -289,6 +301,9 @@ body.pink .box{background:rgba(0,0,0,.2);border-color:rgba(255,175,225,.15)}
 .crewrow .ps{min-width:32px;font-weight:800;color:var(--acc);font-size:11px}
 .crewrow .nm{flex:1}.crewrow .cid{color:var(--mut);font-size:11px;font-variant-numeric:tabular-nums}
 .crewrow.me .nm{color:#ffd479;font-weight:800}
+.crewrow.tr{background:rgba(33,150,243,.16);border-radius:8px;margin:2px -7px;padding:6px 7px}
+.crewrow.tr.O{background:rgba(0,169,157,.18)}
+.crewrow.tr .nm{font-weight:800}
 .kv{display:flex;gap:10px;font-size:13.5px;padding:5px 0}
 .kv span{color:var(--mut);min-width:108px}.kv b{flex:1;font-weight:600}
 
@@ -457,8 +472,8 @@ try{if(navigator.standalone||matchMedia('(display-mode: standalone)').matches){
 </div>
 
 <script>
-const BUILD='20261229-160008';
-const VER='50';   /* pub.py tu tang cung so voi sw.js */
+const BUILD='20261229-165114';
+const VER='51';   /* pub.py tu tang cung so voi sw.js */
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 
 /* Tu phat hien ban moi tren may chu va nap lai mot lan duy nhat */
@@ -767,6 +782,48 @@ Your checked baggage will be available at baggage belt number ${Q('___')}.`;
 }
 
 /* ---------- CHI TIET DUTY ---------- */
+/* ---------- MA HUAN LUYEN L / O ---------- */
+const isIns=w=>/instructor/i.test(w.role||'');
+const clsT=c=>c==='O'?' O':'';
+/* Ma cua ca duty, gop theo nguoi: [{code,name,ppl:[{cid,name,legs:[so hieu]}]}] */
+function trnOf(d){
+  const m=new Map();
+  (d.legs||[]).forEach(l=>(l.trn||[]).forEach(t=>{
+    if(!m.has(t.code)) m.set(t.code,{code:t.code,name:t.name,ppl:[]});
+    const g=m.get(t.code), meIns=t.who.some(w=>w.cid==ME&&isIns(w));
+    /* minh la nguoi kem -> ghi ten hoc vien; minh la hoc vien -> ghi ten nguoi kem */
+    t.who.filter(w=>w.cid!=ME&&isIns(w)!==meIns).forEach(w=>{
+      let p=g.ppl.find(x=>x.cid===w.cid);
+      if(!p) g.ppl.push(p={cid:w.cid,name:w.name,ins:isIns(w),legs:[]});
+      if(!p.legs.includes(l.fl)) p.legs.push(l.fl);
+    });
+  }));
+  return [...m.values()];
+}
+function trnBox(d){
+  const n=(d.legs||[]).length;
+  return trnOf(d).map(g=>`<div class="trn${clsT(g.code)}"><span class="tb${clsT(g.code)}">${esc(g.code)}</span>
+    <span class="k">${esc(g.name)}</span>${g.ppl.map(p=>`<span class="w">${p.ins?'<i>Người kèm:</i> ':''}${esc(p.name)}${
+      p.legs.length<n?` <i>· chặng ${p.legs.map(esc).join(', ')}</i>`:''}</span>`).join('')}</div>`).join('');
+}
+/* Mot dong trong danh sach to bay. legs = cac chang cua duty (de ghi ro DHC / L / O o chang nao) */
+function crewRow(c,legs,trns){
+  const n=legs?legs.length:0;
+  const at=a=>a.length&&a.length<n?' · '+a.join(', '):'';
+  const dhL=legs?legs.filter(l=>(l.crew||[]).some(x=>x.cid===c.cid&&x.dhc)).map(l=>l.fl):[];
+  const dhc=legs?dhL.length>0:c.dhc;
+  const codes=new Map();
+  (legs?legs.map(l=>[l.fl,l.trn]):[['',trns]]).forEach(([fl,ts])=>(ts||[]).forEach(t=>{
+    if(t.who.some(w=>w.cid==c.cid&&!isIns(w))) codes.set(t.code,[...(codes.get(t.code)||[]),fl]);
+  }));
+  const first=[...codes.keys()][0];
+  return `<div class="crewrow${c.cid==ME?' me':''}${first?' tr'+clsT(first):''}">
+        <span class="ps">${c.pos}</span>
+        <span class="nm">${esc(c.name)}${[...codes].map(([k,a])=>` <span class="tb${clsT(k)}">${esc(k)}${legs?esc(at(a)):''}</span>`).join('')}${
+          dhc?` <span class="badge">DHC${esc(at(dhL))}</span>`:''}${c.pic?' <span class="badge cap">PIC</span>':''}</span>
+        <span class="cid">${c.cid}</span></div>`;
+}
+
 function openDetail(d){
   CUR=d;
   const nm=d.type==='Hotel'&&d.hotel?d.hotel.name:(d.code||TYPE[d.type]||d.type);
@@ -783,7 +840,7 @@ function openDetail(d){
     <div class="dsub">${sub}</div>
     <div class="ddate">${DOW[D(d.s).getDay()]}, ${D(d.s).toLocaleDateString('vi-VN')}
       · ${hm(d.s)} – ${hm(d.e)}${d.dh?' · <span class="badge">DHC</span>'
-        :(d.dhAny||(d.legs||[]).some(l=>l.dh))?' · <span class="badge">có chặng DHC</span>':''}</div>`;
+        :(d.dhAny||(d.legs||[]).some(l=>l.dh))?' · <span class="badge">có chặng DHC</span>':''}</div>${trnBox(d)}`;
 
   if(to){
     const so=signOn(d), dd=t=>sameDay(t,to)?'':' (hôm trước)', mm=t=>{const m=Math.round((to-t)/60000);return Math.floor(m/60)+'h'+pad(m%60);};
@@ -809,7 +866,7 @@ function openDetail(d){
     h+=`<div class="sec"><h3>Chặng bay</h3><div class="box">`+
       d.legs.map(l=>{
         const df=apTZ(l.to)-apTZ(l.from);
-        return `<div class="leg"><div class="l1"><span class="n">${l.fl}${l.dh?' <span class="badge">DHC</span>':''}</span>
+        return `<div class="leg"><div class="l1"><span class="n">${l.fl}${l.dh?' <span class="badge">DHC</span>':''}${(l.trn||[]).map(t=>` <span class="tb${clsT(t.code)}">${esc(t.code)}</span>`).join('')}</span>
           <span class="p">${l.from}</span><span class="x">${l.dep}${dmark(l.dd)}</span><span class="x">→</span>
           <span class="p">${l.to}</span><span class="x">${l.arr}${dmark(l.ad)}</span>
           <span class="x">· ${hhmm(legMin(l))}</span>${df?`<span class="x">· lệch ${df>0?'+':''}${df}h</span>`:''}</div>
@@ -822,10 +879,7 @@ function openDetail(d){
   const crew=d.crew||[];
   if(crew.length){
     h+=`<div class="sec"><h3>Tổ bay (${crew.length})</h3><div class="box">`+
-      crew.map(c=>`<div class="crewrow${c.cid==ME?' me':''}">
-        <span class="ps">${c.pos}</span>
-        <span class="nm">${esc(c.name)}${c.dhc?' <span class="badge">DHC</span>':''}${c.pic?' <span class="badge cap">PIC</span>':''}</span>
-        <span class="cid">${c.cid}</span></div>`).join('')+`</div></div>`;
+      crew.map(c=>crewRow(c,d.legs||[])).join('')+`</div></div>`;
   }
 
   if(d.hotel){
@@ -966,7 +1020,7 @@ function dutyHTML(d,i){
   if(d.legs&&d.legs.length){
     h+='<div class="lgs">'+d.legs.map(l=>`<div class="lg">
       <span class="fn">${l.fl}</span><span class="tm">${l.dep}</span>
-      <span class="ar">${l.from} ${l.to}</span><span class="tm">${l.arr}${dmark(l.ad)}</span>
+      <span class="ar">${l.from} ${l.to}</span><span class="tm">${l.arr}${dmark(l.ad)}</span>${(l.trn||[]).map(t=>`<span class="tb${clsT(t.code)}">${esc(t.code)}</span>`).join('')}
       ${l.reg?`<span class="lx"><a class="tailmini" href="${fr24(l.reg)}" target="_blank" rel="noopener">${esc(l.reg)} ›</a></span>`:''}
       ${l.dh?'<span class="dh">DHC</span>':''}</div>`).join('')+'</div>'
       +(d.dhUnknown?'<div class="rep"><span class="dh">Có chặng DHC</span> <span>(eCrew không ghi rõ chặng nào)</span></div>':'');
@@ -1348,9 +1402,7 @@ function render(){
   const fls=(DATA.flights||[]).filter(f=>f.crew&&f.crew.length);
   $('#crew').innerHTML=fls.length?fls.map(f=>`<div class="sec">
       <h3>${f.date} · ${f.fl} · ${f.from}→${f.to}</h3><div class="box">
-      ${f.crew.map(c=>`<div class="crewrow${c.cid==ME?' me':''}">
-        <span class="ps">${c.pos}</span><span class="nm">${esc(c.name)}${c.dhc?' <span class="badge">DHC</span>':''}${c.pic?' <span class="badge cap">PIC</span>':''}</span>
-        <span class="cid">${c.cid}</span></div>`).join('')}</div></div>`).join('')
+      ${f.crew.map(c=>crewRow(c,null,f.trn)).join('')}</div></div>`).join('')
     :'<div class="empty-msg">Chưa có dữ liệu tổ bay.</div>';
 
   renderPay(ds);

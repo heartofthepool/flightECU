@@ -1,4 +1,4 @@
-const C='ecrewultra-v50';
+const C='ecrewultra-v51';
 const SHELL=['./','./index.html','./manifest.webmanifest','./icon.png','./apple-touch-icon.png'];
 
 self.addEventListener('install',e=>{
